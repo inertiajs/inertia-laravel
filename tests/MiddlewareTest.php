@@ -619,6 +619,50 @@ class MiddlewareTest extends TestCase
         $this->get('/posts')->assertInertia(fn (AssertableInertia $page) => $page->missingFlash('message'));
     }
 
+    public function test_prefetch_does_not_consume_flash_data(): void
+    {
+        $this->prepareFlashEndpoints();
+
+        Route::middleware([StartSession::class, Middleware::class])->get('/reports', function () {
+            return Inertia::render('Reports');
+        });
+
+        $this->post('/posts', [], ['X-Inertia' => 'true'])->assertRedirect('/posts');
+
+        // The prefetch neither receives nor consumes the flash data...
+        $this->get('/reports', ['X-Inertia' => 'true', 'Purpose' => 'prefetch'])
+            ->assertOk()
+            ->assertJsonMissingPath('flash');
+
+        // ...so the real visit still gets it.
+        $this->get('/posts', ['X-Inertia' => 'true'])
+            ->assertJson(['flash' => ['message' => 'Saved!']]);
+    }
+
+    public function test_prefetch_does_not_consume_validation_errors(): void
+    {
+        Route::middleware([StartSession::class, Middleware::class])->post('/posts', function () {
+            return redirect('/posts')->withErrors(['name' => 'The name field is required.']);
+        });
+
+        Route::middleware([StartSession::class, Middleware::class])->get('/posts', function () {
+            return Inertia::render('Posts');
+        });
+
+        Route::middleware([StartSession::class, Middleware::class])->get('/reports', function () {
+            return Inertia::render('Reports');
+        });
+
+        $this->post('/posts', [], ['X-Inertia' => 'true'])->assertRedirect('/posts');
+
+        $this->get('/reports', ['X-Inertia' => 'true', 'Purpose' => 'prefetch'])
+            ->assertOk()
+            ->assertJsonPath('props.errors', []);
+
+        $this->get('/posts', ['X-Inertia' => 'true'])
+            ->assertJsonPath('props.errors.name', 'The name field is required.');
+    }
+
     public function test_inertia_visits_are_stored_as_the_previous_url_and_route(): void
     {
         config()->set('inertia.store_previous_url', true);
