@@ -156,6 +156,15 @@ class Middleware
             $response->headers->set('Vary', Header::INERTIA);
         }
 
+        // Prefetches must not use up one-time session data (validation
+        // errors, flashed status messages, Inertia flash data) that is
+        // meant for the next real visit, so keep it alive for one more
+        // request. Flash data itself is not pulled into prefetch
+        // responses (see Response::resolveFlashData()).
+        if ($request->prefetch() && $request->hasSession()) {
+            $request->session()->reflash();
+        }
+
         $isRedirect = $response->isRedirect();
 
         // The client follows a location response with a full page visit, so we will
@@ -332,7 +341,9 @@ class Middleware
      */
     public function resolveValidationErrors(Request $request)
     {
-        if (! $request->hasSession() || ! $request->session()->has('errors')) {
+        // Validation errors are one-time data for the next real visit;
+        // do not embed them in a prefetch response.
+        if ($request->prefetch() || ! $request->hasSession() || ! $request->session()->has('errors')) {
             return (object) [];
         }
 
