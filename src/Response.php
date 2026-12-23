@@ -259,6 +259,14 @@ class Response implements Responsable
      */
     protected function resolveFlashData(Request $request): array
     {
+        // A prefetch is not a visit the user made: it must not consume
+        // one-time flash data meant for the next real visit, nor embed it
+        // in a response that may be cached and shown on the wrong page.
+        // The middleware reflashes the session for prefetches instead.
+        if ($request->prefetch()) {
+            return [];
+        }
+
         $flash = Inertia::pullFlashed($request);
 
         if (! $flash) {
