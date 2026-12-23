@@ -326,12 +326,6 @@ class PropsResolver
 
             $value = $this->resolveValue($prop, $path, $props);
 
-            if (in_array($path, $this->rescuedProps)) {
-                $this->recorder?->propRescued((string) $path, $prop);
-
-                continue;
-            }
-
             // A closure may return a prop type instead of a plain value. When
             // this happens, we unwrap it one more level so the prop type can
             // participate in filtering and metadata collection below.
@@ -345,6 +339,14 @@ class PropsResolver
                 }
 
                 $value = $this->resolveValue($prop, $path, $props);
+            }
+
+            // A rescued prop resolved to null, either directly or after
+            // unwrapping, so leave it out of the response.
+            if (in_array($path, $this->rescuedProps)) {
+                $this->recorder?->propRescued((string) $path, $prop);
+
+                continue;
             }
 
             $this->collectMetadata($prop, $path, $parentWasResolved);

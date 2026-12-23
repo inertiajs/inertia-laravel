@@ -195,6 +195,18 @@ class PropsResolverTest extends TestCase
         $this->assertSame(['auth.notifications'], $page['rescuedProps']);
     }
 
+    public function test_rescued_defer_prop_returned_from_closure_is_omitted_on_partial_request(): void
+    {
+        $page = $this->makePage($this->makePartialRequest('stats'), [
+            'stats' => fn () => Inertia::defer(function () {
+                throw new \RuntimeException('Rescue this deferred prop');
+            }, rescue: true),
+        ]);
+
+        $this->assertArrayNotHasKey('stats', $page['props']);
+        $this->assertSame(['stats'], $page['rescuedProps']);
+    }
+
     public function test_rescued_defer_prop_is_omitted_when_provides_inertia_property_throws(): void
     {
         $page = $this->makePage($this->makePartialRequest('stats'), [
